@@ -1,0 +1,13 @@
+
+qdrant_client
+rank-bm25
+sentence-transformers
+streamlit
+python-dotenv
+langchain_nvidia_ai_endpoints
+langchain_groq
+pymupdf 
+pdfplumber
+fastapi
+tiktoken
+uvicorn
