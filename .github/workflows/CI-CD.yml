@@ -1,12 +1,28 @@
-name: Deploy Full RAG Stack
+name: CI & Deploy
 
 on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
 
 jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify Backend Python syntax
+        run: python -m compileall -q Backend/A_data_ingestion_pipe Backend/B_query_retrieval Backend/C_query_reranking Backend/D_rag_pipeline Backend/main.py Backend/clirunner.py
+
   build-deploy:
+    if: github.event_name == 'workflow_dispatch'
+    needs: ci
     runs-on: ubuntu-latest
 
     steps:
@@ -19,16 +35,16 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Build Backend Image
-        run: docker build -t aryanondock/regulatory-rag:latest ./Backend
+        run: docker build -t ${{ secrets.DOCKER_USERNAME }}/clauselens-rag:latest -f ./Backend/dockerfile ./Backend
 
       - name: Push Backend Image
-        run: docker push aryanondock/regulatory-rag:latest
+        run: docker push ${{ secrets.DOCKER_USERNAME }}/clauselens-rag:latest
 
       - name: Build Frontend Image
-        run: docker build -t aryanondock/rag-frontend:latest ./Frontend/frontend
+        run: docker build -t ${{ secrets.DOCKER_USERNAME }}/clauselens-frontend:latest ./Frontend/frontend
 
       - name: Push Frontend Image
-        run: docker push aryanondock/rag-frontend:latest
+        run: docker push ${{ secrets.DOCKER_USERNAME }}/clauselens-frontend:latest
 
       - name: Deploy on EC2 via Compose
         uses: appleboy/ssh-action@v1.0.3
@@ -37,11 +53,11 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
-            cd ~/ComplianceBrain-RAG
-            
+            cd ~/ClauseLens-RAG
+
             # Clean up old unused images and stopped containers to free up space
             docker system prune -af
-            
+
             docker compose pull
             docker compose up -d
             docker compose restart frontend
